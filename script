@@ -1,5 +1,31 @@
  --[[ ==========================================================================
-MERGED HUB v44 •  Home + Fling + Player + TP + MM2 + Farm + Server + Config
+MERGED HUB v51 •  Home + Fling + Player + TP + MM2 + Farm + Server + Config
+  v51: PAINEL DE DIAGNOSTICO REMOVIDO -- a telinha cinza que aparecia no canto
+  esquerdo ao iniciar (e sumia sozinha em 1,5 s) nao existe mais. Nada alem da
+  janela do hub e desenhado na tela; se um passo da abertura falhar, o aviso
+  vai so para o console (warn), nunca para a tela.
+  v50: TEMAS COM FOTO REMOVIDOS -- "Azul" e "Rosa" com foto de fundo sairam da
+  lista e nao existe mais nenhum tema com imagem. Os temas lisos ficaram no
+  lugar (agora chamados so "Azul" e "Rosa"), a grade agora tem 5 linhas com 2
+  temas cada, e configuracao antiga salva com azul/rosa cai no tema liso igual.
+  v49: CREDITOS -- abertura "made by kur0tsuky" e Home "kur0tsukyXD".
+  v48: A JANELA NASCE VISIVEL (nao espera a abertura).
+  v47: PAINEL DE DIAGNOSTICO NA TELA (a janela nunca fica muda).
+  v46: A JANELA AGORA ABRE SEMPRE. A animacao de abertura podia prender o
+  hub invisivel: ela comeca baixando uma imagem da internet (sem tempo
+  limite) e a rede de seguranca antiga so agia se a abertura NAO existisse.
+  Se o download pendurava, nada aparecia na tela. Agora a abertura tem um
+  vigia de 6 s que a fecha e mostra a janela, e pulada quando nao consegue
+  aparecer, um erro dentro dela tambem revela a janela, e a rede de
+  seguranca de 9 s nao depende mais dela. A janela ainda se reparenta
+  sozinha se tiver ficado sem pai.
+  v45: O SCRIPT SO RODA NO MURDER MYSTERY 2. Se ele for executado em
+  qualquer outro jogo, o jogador e EXPULSO da partida (kick, nao ban) com a
+  mensagem em ingles "This Game Is Not Murder Mystery 2" e nada do hub e
+  montado. Vale para o lugar 142823291 e para o universo (GameId) 66654135;
+  servidor privado usa o mesmo lugar, entao continua liberado. Para liberar
+  outro jogo algum dia, troque EXIGIR_MM2 para false no portao (perto do
+  comeco do script).
   v44: equipar item (bomba, faca, arma) nao fica mais lento nem "atrasado".
   O anti-fling apagava TODA junta nova do corpo -- e a solda que segura o item
   na mao (RightGrip) nasce depois do retrato, entao caia nessa regra e era
@@ -157,19 +183,125 @@ local Lighting        = game:GetService("Lighting")
 ContentProvider = game:GetService("ContentProvider")
 local LocalPlayer     = Players.LocalPlayer
 
-BLUE_IMAGE_URL  = "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fhentaox.com%2Fwp-content%2Fuploads%2F2022%2F09%2Frem-hentai-re-zero-20-768x1132.jpg&f=1&nofb=1&ipt=44afb964d887517839d27d5640e0e8c29ab616242b8e82ac0450259d983c1c7d&ipo=images"
-PINK_IMAGE_URL  = "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Ftse2.mm.bing.net%2Fth%2Fid%2FOIP.o64DmyerV3s3cK1ZBlEpaQHaGD%3Fr%3D0%26pid%3DApi&f=1&ipt=5735f05fae9db62c5b225ff0fa4a8d7f362ddd88ae005a5da37151e891264a24&ipo=images"
-
 -- Fotos pedidas pelo usuário
 SPLASH_IMAGE_URL   = "https://pbs.twimg.com/media/E3Som9_XEAMypHy?format=jpg&name=large"
 K_BUTTON_IMAGE_URL = "https://sucodemanga.com.br/wp-content/uploads/2015/01/tokyo-ghoul-root-a-thumb.jpg"
 
--- Desenvolvedor: naruto7153572 (display k0valskyy)
+-- Desenvolvedor: naruto7153572 (display kur0tsukyXD)
 DEVELOPER_USER_ID = 3096847580
-DEVELOPER_NAME    = "k0valskyy"
+DEVELOPER_NAME    = "kur0tsukyXD"
 DEVELOPER_AVATAR_USERNAME = "naruto7153572"
 
 local MM2_PLACE_ID = 142823291
+
+-- ==========================================================================
+-- v45: PORTAO DO JOGO -- este hub SO roda no Murder Mystery 2
+-- ==========================================================================
+-- Se o script for executado em qualquer outro jogo, o jogador e EXPULSO da
+-- partida (kick, nao ban) com a mensagem em ingles e o hub nem comeca a ser
+-- montado: nada de interface, nada de loop. O lugar do MM2 e 142823291 e o
+-- universo (GameId) e 66654135; servidor privado usa o mesmo lugar, entao
+-- continua liberado. Para liberar outro jogo algum dia, troque
+-- EXIGIR_MM2 para false aqui embaixo.
+do
+	local EXIGIR_MM2 = true
+	local MM2_UNIVERSO = 66654135
+	local MSG_FORA_MM2 = "This Game Is Not Murder Mystery 2"
+
+	local function mhNumero(v)
+		local n = tonumber(v)
+		if n ~= nil and n > 0 then return n end
+		return nil
+	end
+
+	local function mhIds()
+		local p, u = nil, nil
+		pcall(function() p = mhNumero(game.PlaceId) end)
+		pcall(function() u = mhNumero(game.GameId) end)
+		return p, u
+	end
+
+	local mhPlace, mhUniverso = mhIds()
+	if mhPlace == nil and mhUniverso == nil then
+		-- alguns executores entregam o script antes de o jogo terminar de entrar
+		for _ = 1, 20 do
+			pcall(function() task.wait(0.1) end)
+			mhPlace, mhUniverso = mhIds()
+			if mhPlace ~= nil or mhUniverso ~= nil then break end
+		end
+	end
+
+	local mhSabe = (mhPlace ~= nil) or (mhUniverso ~= nil)
+	local mhNoMM2 = (mhPlace == MM2_PLACE_ID) or (mhUniverso == MM2_UNIVERSO)
+
+	if EXIGIR_MM2 and mhSabe and not mhNoMM2 then
+		local aviso = MSG_FORA_MM2
+		local saiu = false
+
+		pcall(function() print("[MergedHub] " .. aviso .. " (place " .. tostring(mhPlace) .. ", universo " .. tostring(mhUniverso) .. ")") end)
+		pcall(function() warn("[MergedHub] " .. aviso) end)
+
+		-- 1) o jeito normal: o proprio cliente se desconecta da partida.
+		--    Player:Kick chamado de um script local so afeta o meu cliente
+		--    (documentado pela Roblox) -- e saida, nao banimento.
+		pcall(function()
+			if LocalPlayer ~= nil then
+				LocalPlayer:Kick(aviso)
+				saiu = true
+			end
+		end)
+
+		-- 2) alguns executores bloqueiam a chamada direta: tenta pelo servico
+		if not saiu then
+			pcall(function()
+				local lp = Players.LocalPlayer
+				if lp ~= nil then
+					lp:Kick(aviso)
+					saiu = true
+				end
+			end)
+		end
+
+		-- 3) ultimo recurso: cartao na tela com a mensagem, para o aviso
+		--    aparecer mesmo se o executor nao deixar expulsar
+		if not saiu then
+			pcall(function()
+				local pg = nil
+				pcall(function() pg = LocalPlayer:FindFirstChildOfClass("PlayerGui") end)
+				if pg == nil then pcall(function() pg = game:GetService("CoreGui") end) end
+				if pg ~= nil then
+					local gui = Instance.new("ScreenGui")
+					gui.Name = "MergedHubForaDoMM2"
+					gui.IgnoreGuiInset = true
+					gui.ResetOnSpawn = false
+					gui.DisplayOrder = 999999
+					gui.Parent = pg
+					local fundo = Instance.new("Frame")
+					fundo.Size = UDim2.fromScale(1, 1)
+					fundo.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+					fundo.BorderSizePixel = 0
+					fundo.Parent = gui
+					local txt = Instance.new("TextLabel")
+					txt.Size = UDim2.fromScale(0.9, 0.3)
+					txt.Position = UDim2.fromScale(0.05, 0.35)
+					txt.BackgroundTransparency = 1
+					txt.Font = Enum.Font.GothamBold
+					txt.TextScaled = true
+					txt.TextColor3 = Color3.fromRGB(255, 85, 85)
+					txt.Text = aviso
+					txt.Parent = fundo
+				end
+			end)
+		end
+
+		-- o hub NAO continua neste jogo: sai daqui sem montar nada
+		return
+	end
+
+	if EXIGIR_MM2 and not mhSabe then
+		pcall(function() warn("[MergedHub] nao consegui ler PlaceId/GameId; portao do MM2 liberado por seguranca") end)
+	end
+end
 
 -- ==========================================================================
 --                                   TEMAS
@@ -186,18 +318,8 @@ local THEMES = {
 		subtext = Color3.fromRGB(140, 140, 156),
 		accent = Color3.fromRGB(96, 134, 255),
 	},
-	azul = {
-		nome = "Azul", light = false, image = true, imageUrl = BLUE_IMAGE_URL,
-		bg = Color3.fromRGB(8, 18, 44),
-		panel = Color3.fromRGB(14, 28, 64),
-		panel2 = Color3.fromRGB(20, 38, 84),
-		stroke = Color3.fromRGB(44, 70, 128),
-		text = Color3.fromRGB(232, 240, 255),
-		subtext = Color3.fromRGB(140, 165, 210),
-		accent = Color3.fromRGB(72, 152, 255),
-	},
 	azul_limpo = {
-		nome = "Azul sem foto", light = false, image = false,
+		nome = "Azul", light = false, image = false,
 		bg = Color3.fromRGB(8, 18, 44),
 		panel = Color3.fromRGB(14, 28, 64),
 		panel2 = Color3.fromRGB(20, 38, 84),
@@ -216,18 +338,8 @@ local THEMES = {
 		subtext = Color3.fromRGB(100, 100, 112),
 		accent = Color3.fromRGB(60, 110, 235),
 	},
-	rosa = {
-		nome = "Rosa", light = false, image = true, imageUrl = PINK_IMAGE_URL,
-		bg = Color3.fromRGB(44, 14, 30),
-		panel = Color3.fromRGB(66, 20, 45),
-		panel2 = Color3.fromRGB(86, 28, 58),
-		stroke = Color3.fromRGB(140, 62, 100),
-		text = Color3.fromRGB(255, 232, 244),
-		subtext = Color3.fromRGB(226, 168, 198),
-		accent = Color3.fromRGB(255, 105, 180),
-	},
 	rosa_limpo = {
-		nome = "Rosa sem foto", light = false, image = false,
+		nome = "Rosa", light = false, image = false,
 		bg = Color3.fromRGB(44, 14, 30),
 		panel = Color3.fromRGB(66, 20, 45),
 		panel2 = Color3.fromRGB(86, 28, 58),
@@ -302,16 +414,14 @@ local THEMES = {
 }
 
 -- Ordem da grade (2 colunas):
---   preta   | branca
---   azul    | azul sem foto      <- esquerda = COM foto, direita = SEM foto
---   rosa    | rosa sem foto
---   amarelo | dourado
---   violeta | rubi
---   verde claro | verde escuro   <- v41: os dois verdes, lado a lado
+--   preta       | branca
+--   azul        | rosa              <- v50: temas lisos (sem foto)
+--   amarelo     | dourado
+--   violeta     | rubi
+--   verde claro | verde escuro     <- v41: os dois verdes, lado a lado
 THEME_ORDER = {
 	"preta", "branca",
-	"azul", "azul_limpo",
-	"rosa", "rosa_limpo",
+	"azul_limpo", "rosa_limpo",
 	"amarelo", "dourado",
 	"violeta", "rubi",
 	"verde_claro", "verde_escuro",
@@ -322,9 +432,7 @@ THEME_ORDER = {
 THEME_SWATCH = {
 	preta      = Color3.fromRGB(16, 16, 20),
 	branca     = Color3.fromRGB(238, 238, 244),
-	azul       = Color3.fromRGB(36, 104, 226),
 	azul_limpo = Color3.fromRGB(36, 104, 226),
-	rosa       = Color3.fromRGB(236, 78, 150),
 	rosa_limpo = Color3.fromRGB(236, 78, 150),
 	amarelo    = Color3.fromRGB(246, 202, 26),
 	dourado    = Color3.fromRGB(196, 152, 52),
@@ -583,6 +691,9 @@ local function applyRawConfig(raw)
 			end
 		end
 	end
+	-- v50: quem salvou "azul"/"rosa" (temas com foto, removidos) cai no liso igual.
+	if state.theme == "azul" then state.theme = "azul_limpo" end
+	if state.theme == "rosa" then state.theme = "rosa_limpo" end
 	if not THEMES[state.theme] then state.theme = "preta" end
 	if state.sheriffMode then state.autoGrabGun = true end
 	state.zoom = math.clamp(tonumber(state.zoom) or 1, 1, 100)
@@ -935,20 +1046,6 @@ end
 --                     CARREGAMENTO DAS IMAGENS (temas / splash)
 -- ==========================================================================
 
-PHOTO_SOURCES = {
-	azul = {
-		"https://hentaox.com/wp-content/uploads/2022/09/rem-hentai-re-zero-20-768x1132.jpg",
-		BLUE_IMAGE_URL,
-	},
-	rosa = {
-		"https://tse2.mm.bing.net/th/id/OIP.o64DmyerV3s3cK1ZBlEpaQHaGD?r=0&pid=Api",
-		PINK_IMAGE_URL,
-	},
-}
-
-local photoCache = {}
-local photoAttempts = {}
-
 function httpGetText(url)
 	if type(url) ~= "string" or url == "" then return nil end
 	if HTTP_CACHE_FN then
@@ -1025,43 +1122,6 @@ function loadRemotePhoto(key, urls)
 		end
 	end
 	remotePhotoCache[key] = false
-	return nil
-end
-
-function loadThemePhoto(key)
-	if photoCache[key] then return photoCache[key] end
-
-	local localAsset = localPhotoAsset(key)
-	if localAsset then
-		photoCache[key] = localAsset
-		return localAsset
-	end
-
-	local sources = PHOTO_SOURCES[key]
-	if not sources then return nil end
-	if (photoAttempts[key] or 0) >= 2 then return nil end
-	photoAttempts[key] = (photoAttempts[key] or 0) + 1
-
-	for _, url in ipairs(sources) do
-		local data = httpGetText(url)
-		local ext = imageExtension(data)
-		if data and ext then
-			local name = "MergedHub_" .. key .. "." .. ext
-			local wrote = false
-			if type(writefile) == "function" then
-				wrote = pcall(writefile, name, data)
-			end
-			if wrote and type(getcustomasset) == "function" then
-				local ok, asset = pcall(getcustomasset, name)
-				if ok and type(asset) == "string" and #asset > 0 then
-					photoCache[key] = asset
-					return asset
-				end
-			end
-			photoCache[key] = url
-			return url
-		end
-	end
 	return nil
 end
 
@@ -1150,6 +1210,18 @@ function parentGui(inst)
 	return false
 end
 parentGui(gui)
+
+-- ==========================================================================
+-- v51: PAINEL DE DIAGNOSTICO FORA DA TELA. Os passos da abertura continuam
+-- protegidos por pcall (mhPasso), mas um erro so vai para o console.
+-- ==========================================================================
+function mhPasso(nome, fn)
+	local ok, err = pcall(fn)
+	if not ok then
+		pcall(function() warn("[MergedHub] erro em " .. tostring(nome) .. ": " .. tostring(err)) end)
+	end
+	return ok
+end
 
 local tabButtons = {}
 pages = {}
@@ -1300,6 +1372,22 @@ local main = new("Frame", {
 reg("bg", main)
 corner(main, 14)
 stroke(main, 1, 0.2)
+
+-- v48: a janela ja nasce VISIVEL. Nao espera mais a abertura terminar.
+main.Visible = true
+if kButton then kButton.Visible = true end
+
+-- v47: se em 4 s a janela nao apareceu, ela aparece a forca.
+task.delay(4, function()
+	pcall(function()
+		if main and not main.Visible then
+			if gui and gui.Parent == nil then parentGui(gui) end
+			main.Position = UDim2.new(0.5, 0, 0.5, 0)
+			main.Visible = true
+			if kButton then kButton.Visible = true end
+		end
+	end)
+end)
 
 local bgImage = new("ImageLabel", {
 	Size = UDim2.new(1, 0, 1, 0),
@@ -9330,20 +9418,10 @@ function applyTheme(name)
 	for _, render in ipairs(toggleRenders) do
 		pcall(render)
 	end
+	-- v50: nenhum tema tem foto de fundo; a imagem fica sempre desligada.
 	if bgImage then
-		if t.image then
-			local asset = loadThemePhoto(key)
-			if asset then
-				bgImage.Image = asset
-				bgImage.ImageTransparency = 0.28
-				bgImage.Visible = true
-			else
-				bgImage.Visible = false
-			end
-		else
-			bgImage.Image = ""
-			bgImage.Visible = false
-		end
+		bgImage.Image = ""
+		bgImage.Visible = false
 	end
 	if currentTab then
 		selectTab(currentTab)
@@ -12782,15 +12860,43 @@ end))
 local splashGui = nil
 
 function playSplash(finish)
-	local sgui = new("ScreenGui", {
+	local encerrado = false
+	local function concluir()
+		if encerrado then return end
+		encerrado = true
+		if splashGui then
+			pcall(function() splashGui:Destroy() end)
+			splashGui = nil
+		end
+		pcall(finish)
+	end
+
+	local okCria, sgui = pcall(new, "ScreenGui", {
 		Name = "MergedHubSplash_" .. tostring(math.random(1000, 9999)),
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		DisplayOrder = 1001,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
-	parentGui(sgui)
+	if not okCria or not sgui then
+		concluir()
+		return
+	end
+
+	local okPai = parentGui(sgui)
 	splashGui = sgui
+	if not okPai then
+		-- v46: abertura sem pai nao desenha e nunca terminaria: mostra a janela ja
+		concluir()
+		return
+	end
+
+	-- v46: vigia proprio da abertura. Se o download da imagem pendurar, ou um
+	-- tween nao andar, ou o task.wait nao voltar, a abertura e fechada e a
+	-- janela aparece do mesmo jeito. Era isso que deixava o hub invisivel.
+	task.delay(6, function()
+		if not encerrado then concluir() end
+	end)
 
 	local black = new("Frame", {
 		Size = UDim2.new(1, 0, 1, 0),
@@ -12826,7 +12932,7 @@ function playSplash(finish)
 	}, sgui)
 
 	local creditName = new("TextLabel", {
-		Text = "kovalskyy",
+		Text = "kur0tsuky",
 		Size = UDim2.new(1, 0, 0, 46),
 		Position = UDim2.new(0.40, 0, 0.50, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -12841,45 +12947,44 @@ function playSplash(finish)
 	}, sgui)
 
 	task.spawn(function()
-		local okLoad, asset = pcall(loadRemotePhoto, "splash", { SPLASH_IMAGE_URL })
-		if okLoad and type(asset) == "string" and #asset > 0 then
-			pcall(function()
-				img.Image = asset
-			end)
-		end
+		pcall(function()
+			local okLoad, asset = pcall(loadRemotePhoto, "splash", { SPLASH_IMAGE_URL })
+			if okLoad and type(asset) == "string" and #asset > 0 then
+				pcall(function()
+					img.Image = asset
+				end)
+			end
 
-		task.wait(0.8) -- tela preta
-		if img.Image ~= "" then
-			TweenService:Create(img, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				ImageTransparency = 0.06,
+			task.wait(0.8) -- tela preta
+			if img.Image ~= "" then
+				TweenService:Create(img, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					ImageTransparency = 0.06,
+				}):Play()
+			end
+
+			task.wait(0.6) -- imagem cheia, aí aparece o "made by"
+			TweenService:Create(madeBy, TweenInfo.new(0.45), { TextTransparency = 0 }):Play()
+
+			task.wait(0.6)
+			TweenService:Create(creditName, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.new(0.56, 0, 0.57, 0),
+				TextTransparency = 0,
 			}):Play()
-		end
 
-		task.wait(0.6) -- imagem cheia, aí aparece o "made by"
-		TweenService:Create(madeBy, TweenInfo.new(0.45), { TextTransparency = 0 }):Play()
+			task.wait(2) -- nome na diagonal, 2s
+			local fade = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			TweenService:Create(black, fade, { BackgroundTransparency = 1 }):Play()
+			if img.Image ~= "" then
+				TweenService:Create(img, fade, { ImageTransparency = 1 }):Play()
+			end
+			TweenService:Create(madeBy, fade, { TextTransparency = 1 }):Play()
+			TweenService:Create(creditName, fade, { TextTransparency = 1 }):Play()
 
-		task.wait(0.6)
-		TweenService:Create(creditName, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.new(0.56, 0, 0.57, 0),
-			TextTransparency = 0,
-		}):Play()
-
-		task.wait(2) -- nome na diagonal, 2s
-		local fade = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		TweenService:Create(black, fade, { BackgroundTransparency = 1 }):Play()
-		if img.Image ~= "" then
-			TweenService:Create(img, fade, { ImageTransparency = 1 }):Play()
-		end
-		TweenService:Create(madeBy, fade, { TextTransparency = 1 }):Play()
-		TweenService:Create(creditName, fade, { TextTransparency = 1 }):Play()
-
-		task.wait(0.6)
-		pcall(function() sgui:Destroy() end)
-		if splashGui == sgui then splashGui = nil end
-		pcall(finish)
+			task.wait(0.6)
+		end)
+		concluir()
 	end)
 end
-
 -- ==========================================================================
 --                              ENCERRAMENTO
 -- ==========================================================================
@@ -12974,16 +13079,16 @@ end)
 if not cfgRestaurado then
 	state.theme = "preta"
 end
-applyTheme(state.theme)
-applyZoom()
-pcall(installSilentAim)
-pcall(installWallbang)
+mhPasso("applyTheme", function() applyTheme(state.theme) end)
+mhPasso("applyZoom", applyZoom)
+mhPasso("installSilentAim", installSilentAim)
+mhPasso("installWallbang", installWallbang)
 
 if state.noRender then pcall(function() setNoRender(true) end) end
 if state.fpsCapEnabled then pcall(applyFpsCap) end
 if state.boostFps then pcall(boostOn) end
 
-selectTab("Home")
+mhPasso("selectTab(Home)", function() selectTab("Home") end)
 
 if getgenv then
 	getgenv().MergedHubCleanup = function()
@@ -12991,22 +13096,36 @@ if getgenv then
 	end
 end
 
-main.Visible = false
-kButton.Visible = false
+-- v48: antes daqui a janela era escondida e so voltava no fim da abertura.
+-- Era isso que deixava o hub invisivel quando a abertura travava.
+if main and main.Parent == nil and gui and gui.Parent == nil then parentGui(gui) end
+main.Visible = true
+if kButton then kButton.Visible = true end
+
+print("[MergedHub] v51 iniciando interface...")
 
 -- Rede de seguranca: se algo travar no meio, a janela abre assim mesmo.
+-- v46: nao depende mais de a abertura ter sumido. Se ela ainda existir, fecha.
 task.delay(9, function()
-	if main and not main.Visible and not splashGui then
+	if main and not main.Visible then
 		pcall(setUIVisible, true)
 		if kButton then kButton.Visible = true end
+		if splashGui then
+			pcall(function() splashGui:Destroy() end)
+			splashGui = nil
+		end
 	end
 end)
 
 playSplash(function()
 	kButton.Visible = true
-	setUIVisible(true)
-	selectTab("Home")
-	toast("Merged Hub v44 pronto, " .. LocalPlayer.Name)
+	-- v46: se a janela ficou sem pai (executor recusou todos), tenta o PlayerGui
+	if gui and gui.Parent == nil then
+		pcall(function() gui.Parent = LocalPlayer:FindFirstChildOfClass("PlayerGui") end)
+	end
+	pcall(setUIVisible, true)
+	pcall(selectTab, "Home")
+	toast("Merged Hub v51 pronto, " .. LocalPlayer.Name)
 end)
 
-print("[MergedHub] v44 carregado (executor: " .. tostring(EXECUTOR_NAME) .. ") — Right Shift abre/fecha, botão K minimiza/arrasta, X vermelho fecha o script, tema salvo da sua conta (ou preta), Anti-Fling novo (6 camadas) e Anti-AFK já ligados")
+print("[MergedHub] v51 carregado (executor: " .. tostring(EXECUTOR_NAME) .. ") — Right Shift abre/fecha, botão K minimiza/arrasta, X vermelho fecha o script, tema salvo da sua conta (ou preta), Anti-Fling novo (6 camadas) e Anti-AFK já ligados")
